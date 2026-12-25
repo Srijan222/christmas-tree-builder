@@ -6,7 +6,9 @@ import { renderView, updateSim, sim, unzoom, setTreeProjection, proj, tmp, P, zo
 import { state, tree, coneR, clamp, lerp, ORN_R, makeCanvas } from './engine/core.js';
 import { isMobile, panelGeometry } from './engine/view.js';
 
-export const rt = { mode: '2d', canvas: null, ctx: null, view: null, dprCap: 2 };
+// (phones: at most 1.5 canvas pixels per CSS pixel; their screens are 3x, and the GPU is a phone's)
+const TOUCH = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 900;
+export const rt = { mode: '2d', canvas: null, ctx: null, view: null, dprCap: TOUCH ? 1.5 : 2 };
 
 // 3D unless ?2d is in the address or the browser can't do WebGL2 with float render targets
 export function chooseMode() {

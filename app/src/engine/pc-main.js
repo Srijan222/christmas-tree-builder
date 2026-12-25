@@ -7,7 +7,7 @@ import { buildDecor3D, buildTree3D, ornRadius, slotHang, sprayMeshes, swayMateri
 import { updateThumbs } from './pc-thumbs.js';
 import { M4, MatBuf, PTEX, R3, V, WR, canvasTex, hexLin, instanced, srgbToLin, stdMat, treeK } from './pc-util.js';
 import { lightColorIndex, lightIntensity, sim } from './render2d.js';
-import { drag, isMobile, panelGeometry } from './view.js';
+import { drag, isMobile, layout, panelGeometry } from './view.js';
 
 /* =====================================================================
    PlayCanvas renderer, part 5: the R3 interface the app calls.
@@ -192,6 +192,7 @@ R3.camera = function (W, H, exportMode) {
   }
   const proj = M4.persp(base.fov, base.aspect, near, 40);
   if (base.shift) proj[9] = base.shift;
+  if (base.shiftX) proj[8] = base.shiftX;
   return { eye, tgt, view: M4.lookAt(eye, tgt, [0, 1, 0]), proj, near };
 };
 // the room's fixed composition: fireplace left, tree, window right
@@ -203,16 +204,20 @@ R3.cameraRoom = function (W, H) {
   return { eye, tgt, fov, aspect };
 };
 // phones: fit the whole tree in the strip between the toolbar and the bottom sheet (off-centre lens)
+// (and phones held sideways: the strip right of the slim side panel; both axes off-centre)
 R3.cameraFit = function (W, H) {
-  const cssW = R3.cssW || W, cssH = R3.cssH || H, pb = panelGeometry()[1];
-  const top = 60, bot = cssH - pb - 48, regionH = Math.max(140, bot - top), fr = 0.74, K = treeK();
+  const cssW = R3.cssW || W, cssH = R3.cssH || H, [pl, pb] = panelGeometry(), side = layout() === 'side';
+  const top = side ? 48 : 60, bot = cssH - pb - (side ? 40 : 48), regionH = Math.max(140, bot - top);
+  const left = pl, regionW = Math.max(160, cssW - left), fr = 0.74, K = treeK();
   const treeH = (1.13 + TRUNK_H) * K + 0.08, treeW = 2 * TREE_R * K * 1.45;
-  const half = Math.max(treeH * 0.5, (treeW * 0.5 * regionH) / cssW) / 0.92;
+  // the tree a little smaller in a wide strip, so some of the room shows round it
+  const fill = side ? 0.86 : 0.92;
+  const half = Math.max(treeH * 0.5, (treeW * 0.5 * regionH) / regionW) / fill;
   const dist = half / Math.tan(fr / 2), yaw = 0.14, pitch = 0.05;
   const tgt = [WR.treeX + 0.04, treeH * 0.48, WR.treeZ];
   const eye = [tgt[0] + Math.sin(yaw) * Math.cos(pitch) * dist, tgt[1] + Math.sin(pitch) * dist, tgt[2] + Math.cos(yaw) * Math.cos(pitch) * dist];
   const fov = 2 * Math.atan((Math.tan(fr / 2) * cssH) / regionH);
-  return { eye, tgt, fov, aspect: W / H, shift: -(1 - (2 * (top + regionH / 2)) / cssH) };
+  return { eye, tgt, fov, aspect: W / H, shift: -(1 - (2 * (top + regionH / 2)) / cssH), shiftX: -((2 * (left + regionW / 2)) / cssW - 1) };
 };
 // a point on the outside of the foliage, half way up, facing the camera
 R3.defaultFocus = function (base) {
@@ -476,12 +481,15 @@ R3.noAdapt = /[?&]noadapt/.test(location.search);
 // at full quality an Intel UHD laptop GPU draws 11 to 24 frames a second and keeps the GPU so
 // busy that the whole browser feels heavy; it would step there within seconds anyway.
 const INTEGRATED = /Intel|Radeon\(TM\) Graphics|Radeon Vega|Radeon Graphics/i;
+// Phone and tablet GPUs start two steps down too (and runtime.js draws them at no more than 1.5x pixels).
+const MOBILE_GPU = /Adreno|Mali|PowerVR|Apple GPU|Xclipse|Immortalis|Tegra|Vivante/i;
 export function adaptQuality() {
   if (!R3.q) {
     R3.q = { level: 0, t0: performance.now(), last: 0, acc: 0, n: 0, up: 0, capped: false };
-    if (!R3.noAdapt && !/[?&]ultra/.test(location.search) && INTEGRATED.test(R3.device.unmaskedRenderer || '')) {
+    const gpu = R3.device.unmaskedRenderer || '', phone = MOBILE_GPU.test(gpu) || (isMobile() && matchMedia('(pointer: coarse)').matches);
+    if (!R3.noAdapt && !/[?&]ultra/.test(location.search) && (phone || INTEGRATED.test(gpu))) {
       for (const l of [1, 2]) stepQuality(R3.cf, (R3.q.level = l));
-      R3.cf.update(); R3.q.integrated = true;
+      R3.cf.update(); R3.q.integrated = true; R3.q.phone = phone;
     }
   }
   const Q = R3.q, now = performance.now(), dt = now - (Q.last || now);

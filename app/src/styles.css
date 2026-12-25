@@ -241,6 +241,42 @@ body.panel-hidden .hint { left: 50vw; }
   .zoom { display: none; }
   .hint { left: 50vw; bottom: calc(var(--sheet-h) + 52px); font-size: 11.5px; }
   .hint-extra { display: none; }
-  body.panel-hidden .status { bottom: 14px; } body.panel-hidden .hint { bottom: 52px; }
-  .show-panel { top: auto; bottom: 14px; left: 6px; }
+  /* panel closed: the Decorate button bottom left, the status pill just above it (they collided) */
+  body.panel-hidden .status { bottom: 64px; } body.panel-hidden .hint { bottom: 104px; }
+  .show-panel { top: auto; bottom: calc(14px + env(safe-area-inset-bottom)); left: 50vw; transform: translateX(-50%); padding: 11px 20px 11px 14px; }
+  .hint { white-space: nowrap; max-width: calc(100vw - 20px); overflow: hidden; text-overflow: ellipsis; }
+  #panel { bottom: calc(6px + env(safe-area-inset-bottom)); }
+  .step, .btn-outline, .btn-gold, .tbtn { touch-action: manipulation; }
+  .greet-title { font-size: clamp(40px, 11vw, 96px); }
+}
+
+/* ---------- phones held sideways: a slim side panel, the tree framed beside it ---------- */
+@media (orientation: landscape) and (max-height: 599px) {
+  :root { --side-w: min(300px, 40vw); --panel-w: var(--side-w); }
+  #panel { left: calc(6px + env(safe-area-inset-left)); right: auto; top: 6px; bottom: 6px; width: var(--side-w); height: auto; border-radius: 12px; }
+  body.panel-hidden #panel { transform: translateX(calc(-100% - 30px)); }
+  .panel-head { padding: 7px 34px 6px; }
+  .panel-head h2 { font-size: 12px; letter-spacing: 0.18em; }
+  .subtitle { display: none; }
+  .panel-main { grid-template-columns: 46px 1fr; grid-template-rows: none; }
+  .steps { flex-direction: column; overflow-x: hidden; overflow-y: auto; border-right: 1px solid var(--line); border-bottom: 0; padding: 4px; gap: 0; }
+  .step { flex: none; flex-direction: column; align-items: center; justify-content: center; gap: 0; padding: 6px 2px; font-size: 0; }
+  .step svg { width: 18px; height: 18px; }
+  .step.active { box-shadow: inset 2px 0 0 var(--gold); }
+  .step-body { padding: 8px 10px 12px; }
+  .panel-foot { padding: 6px 8px; }
+  .btn-outline, .btn-gold { padding: 7px 8px; font-size: 9.5px; letter-spacing: 0.08em; }
+  .toolbar { right: calc(6px + env(safe-area-inset-right)); top: 6px; }
+  .status { left: calc(var(--side-w) + 12px + (100vw - var(--side-w) - 12px) / 2); bottom: 8px; padding: 5px 12px; font-size: 9.5px; }
+  .hint { left: calc(var(--side-w) + 12px + (100vw - var(--side-w) - 12px) / 2); bottom: 42px; max-width: calc(100vw - var(--side-w) - 30px); }
+  body.panel-hidden .status { left: 50vw; bottom: 8px; } body.panel-hidden .hint { left: 50vw; bottom: 42px; }
+  .show-panel { top: auto; bottom: 8px; left: calc(8px + env(safe-area-inset-left)); transform: none; padding: 7px 12px 7px 9px; }
+  /* the greeting beside the panel, sized to the short screen */
+  .greet { top: 16vh; }
+  body:not(.panel-hidden) .greet { left: calc(var(--side-w) + 12px); }
+  .greet-title { font-size: clamp(30px, 13vh, 72px); }
+  .greet-glow { height: 200px; }
+  .startover { font-size: 0; } .startover svg { width: 17px; height: 17px; }
+  .lightsout span { display: none; }
+  .zoom { display: none; }
 }

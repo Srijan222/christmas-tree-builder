@@ -93,6 +93,9 @@ export function Zoom() {
 
 export function Hint() {
   useStore();
+  // (touch screens: tap, drag, pinch)
+  if (typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches)
+    return <div id="hint" className={'hint' + (ui.hintHidden ? ' gone' : '')}>Tap a branch to hang an ornament &middot; Drag to turn &middot; Pinch to zoom</div>;
   return <div id="hint" className={'hint' + (ui.hintHidden ? ' gone' : '')}>Click a branch to hang an ornament<span className="hint-extra"> &middot; Click one to move or copy it</span> &middot; Drag to turn the tree</div>;
 }
 

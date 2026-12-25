@@ -20,13 +20,38 @@ export function Viewport() {
   // pointer: drag turns the tree, a click hangs (right-click removes) an ornament, wheel zooms
   useEffect(() => {
     const el = wrap.current;
+    // touch: two fingers pinch to zoom (toward the point between them); a double tap zooms in on
+    // the spot, or back out to the room. One finger still turns the tree and taps hang ornaments.
+    const touches = new Map();
+    let pinch = null, lastTap = null;
+    const pinchState = () => {
+      const [a, b] = [...touches.values()];
+      return { d: Math.max(20, Math.hypot(a.x - b.x, a.y - b.y)), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    };
     const down = (e) => {
+      if (e.pointerType === 'touch') {
+        touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        try { el.setPointerCapture(e.pointerId); } catch (err) { /* not capturable */ }
+        if (touches.size === 2) {
+          // a second finger: no turn, no tap; the pinch starts where the fingers are
+          drag.down = false; drag.active = false; drag.moved = true; el.classList.remove('dragging'); sim.omega = 0;
+          const p = pinchState();
+          pinch = { d0: p.d, z0: zoomGoalValue() };
+          setZoom(zoomGoalValue() * 1.0001, p.x, p.y);           // (aims the zoom at the point between them)
+          return;
+        }
+        if (touches.size > 2) return;
+      }
       drag.down = true; drag.active = false; drag.moved = false;
       drag.x0 = e.clientX; drag.y0 = e.clientY; drag.lastX = e.clientX; drag.lastT = performance.now(); drag.button = e.button;
       sim.omega = 0;
       try { el.setPointerCapture(e.pointerId); } catch (err) { /* not capturable */ }
     };
     const move = (e) => {
+      if (e.pointerType === 'touch' && touches.has(e.pointerId)) {
+        touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (pinch && touches.size >= 2) { const p = pinchState(); setZoom(pinch.z0 * (p.d / pinch.d0)); return; }
+      }
       if (drag.down) {
         if (!drag.moved && Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) > 6) { drag.moved = true; drag.active = true; el.classList.add('dragging'); sim.hover = -1; }
         if (drag.active) {
@@ -44,12 +69,26 @@ export function Viewport() {
       el.classList.toggle('hovering', si >= 0);
     };
     const end = (e) => {
+      if (e.pointerType === 'touch') {
+        touches.delete(e.pointerId);
+        if (pinch) { if (touches.size < 2) { pinch = null; sim.interactUntil = performance.now() + 2500; } return; }
+      }
       if (!drag.down) return;
       const wasDrag = drag.active;
       drag.down = false; drag.active = false;
       el.classList.remove('dragging');
       sim.interactUntil = performance.now() + 2500;
       if (!wasDrag && e.type === 'pointerup') {
+        // a double tap (two taps within 300 ms, close together): zoom in there, or back out
+        if (e.pointerType === 'touch') {
+          const now = performance.now();
+          if (lastTap && now - lastTap.t < 300 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 40) {
+            lastTap = null;
+            if (zoomGoalValue() > 1.3) setZoom(1); else setZoom(2.6, e.clientX, e.clientY);
+            return;
+          }
+          lastTap = { t: now, x: e.clientX, y: e.clientY };
+        }
         const si = pickSlot(e.clientX, e.clientY, e.pointerType === 'touch');
         if (si >= 0) hangAt(si, drag.button === 2);
         else if (drag.button === 0) deselect();          // a click on the room lets go of the selected ornament
@@ -66,6 +105,9 @@ export function Viewport() {
       setZoom(zoomGoalValue() * f, e.clientX, e.clientY);
     };
     const menu = (e) => e.preventDefault();
+    // (Safari on iPhone and iPad zooms the whole page on a pinch unless its gesture events are stopped)
+    const gesture = (e) => e.preventDefault();
+    for (const t of ['gesturestart', 'gesturechange']) el.addEventListener(t, gesture, { passive: false });
     el.addEventListener('pointerdown', down);
     el.addEventListener('pointermove', move);
     el.addEventListener('pointerup', end);
@@ -77,6 +119,7 @@ export function Viewport() {
       el.removeEventListener('pointerdown', down); el.removeEventListener('pointermove', move);
       el.removeEventListener('pointerup', end); el.removeEventListener('pointercancel', end);
       el.removeEventListener('pointerleave', leave); el.removeEventListener('wheel', wheel); el.removeEventListener('contextmenu', menu);
+      for (const t of ['gesturestart', 'gesturechange']) el.removeEventListener(t, gesture);
     };
   }, []);
 
