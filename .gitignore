@@ -1,0 +1,12 @@
+node_modules/
+.build/
+deploy/
+/index.html
+.wrangler/
+tools/.cache/
+shots/
+film/
+.profile/
+*.log
+COMPARISON.md
+NOTES.md
